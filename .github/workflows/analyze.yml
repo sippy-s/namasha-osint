@@ -9,11 +9,6 @@ on:
         description: "Namasha URL (video or channel)"
         required: true
 
-# جلوگیری از اجرای همزمان چند workflow روی یک ریپو
-concurrency:
-  group: analyze-${{ github.event.client_payload.url || github.event.inputs.url }}
-  cancel-in-progress: false
-
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -119,8 +114,6 @@ PY
           git add "data/raw/$IDENT.json" || true
           git add "data/analyzed/$IDENT" || true
           git add "data/index.json" || true
-          # cache رو هم commit کن تا اجراهای بعدی سریع‌تر باشن
-          git add "data/.ai_cache" 2>/dev/null || true
 
           if git diff --staged --quiet; then
             echo "Nothing to commit"
