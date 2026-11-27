@@ -1,12 +1,9 @@
 {
-  "e4b13b411d452e8b": {
-    "url": "https://www.namasha.com/HanNani9999999999",
-    "ident": "HanNani9999999999",
-  "4b65ca4988ae138b": {
-    "url": "https://www.namasha.com/channel7247719137",
-    "ident": "channel7247719137",
+  "14b57278ef019167": {
+    "url": "https://www.namasha.com/channel7276372254",
+    "ident": "channel7276372254",
     "kind": "channel",
-    "analyzed_at": "2026-11-27T18:07:43.493606Z",
+    "analyzed_at": "2026-11-27T18:11:34.607770Z",
     "videos": 60,
     "comments": 9869,
     "report_path": "data/analyzed/mlinda/report.md",
@@ -144,5 +141,8 @@
     "comments": 4269,
     "report_path": "data/analyzed/channel7222314836/report.md",
     "json_path": "data/analyzed/channel7222314836/result.json"
+    "comments": 2327,
+    "report_path": "data/analyzed/channel7276372254/report.md",
+    "json_path": "data/analyzed/channel7276372254/result.json"
   }
 }
