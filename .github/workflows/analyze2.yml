@@ -1,0 +1,86 @@
+name: Analyze
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Namasha URL"
+        required: true
+        type: string
+  repository_dispatch:
+    types: [analyze]
+
+permissions:
+  contents: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install deps
+        run: pip install requests beautifulsoup4 urllib3 python-dotenv
+
+      - name: Resolve IDENT
+        id: ident
+        run: |
+          URL="${{ github.event.client_payload.url || github.event.inputs.url }}"
+          echo "URL=$URL" >> $GITHUB_OUTPUT
+          IDENT=$(python -c "import sys; sys.path.insert(0, 'scraper'); from namasha import classify_url; k, i, c = classify_url('$URL'); print(i or '')")
+          echo "IDENT=$IDENT" >> $GITHUB_OUTPUT
+          echo "IDENT=$IDENT"
+          if [ -z "$IDENT" ]; then
+            echo "::error::Invalid URL"
+            exit 1
+          fi
+
+      - name: Scrape
+        run: |
+          URL="${{ steps.ident.outputs.URL }}"
+          IDENT="${{ steps.ident.outputs.IDENT }}"
+          echo "Scraping $URL (ident=$IDENT)"
+          python scraper/namasha.py "$URL"
+          test -f "data/raw/$IDENT.json" || { echo "::error::Scrape failed"; exit 1; }
+
+      - name: AI Analyze
+        env:
+          TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
+          TOKENHARBOR_MODEL: ${{ secrets.TOKENHARBOR_MODEL }}
+        run: |
+          IDENT="${{ steps.ident.outputs.IDENT }}"
+          echo "Analyzing $IDENT"
+          python analyzer/ai_analyzer.py "$IDENT"
+          python analyzer/update_index.py "$IDENT"
+
+      - name: Commit and Push
+        run: |
+          IDENT="${{ steps.ident.outputs.IDENT }}"
+          git config user.name "OSINT Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add "data/raw/$IDENT.json" || true
+          git add "data/analyzed/$IDENT" || true
+          git add "data/index.json" || true
+          if git diff --staged --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "analyze: $IDENT"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main || (git rebase --abort 2>/dev/null; git pull --rebase origin main || true)
+            if git push; then
+              echo "push ok"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::push failed"
+          exit 1

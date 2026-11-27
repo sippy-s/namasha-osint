@@ -1,0 +1,64 @@
+name: Analyze URL
+
+on:
+  repository_dispatch:
+    types: [analyze]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Namasha URL (video or channel)"
+        required: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install
+        run: pip install requests beautifulsoup4 urllib3 python-dotenv
+
+      - name: Scrape
+        run: |
+          URL="${{ github.event.client_payload.url || github.event.inputs.url }}"
+          echo "Scraping: $URL"
+          python scraper/namasha.py "$URL"
+
+      - name: AI Analyze
+        env:
+          TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
+          TOKENHARBOR_MODEL: ${{ secrets.TOKENHARBOR_MODEL }}
+        run: |
+          set -e
+          FILES=$(ls data/raw/*.json 2>/dev/null || true)
+          if [ -z "$FILES" ]; then
+            echo "::error::هیچ فایل raw ساخته نشد — اسکرپ شکست خورد."
+            exit 1
+          fi
+          IDENT=$(echo "$FILES" | head -1 | xargs basename -s .json)
+          echo "Analyzing: $IDENT"
+          python analyzer/ai_analyzer.py "$IDENT"
+          python analyzer/update_index.py "$IDENT"
+
+      - name: Commit
+        if: success()
+        run: |
+          git config user.name "OSINT Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || git commit -m "analyze: ${{ github.event.client_payload.url || github.event.inputs.url }}"
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push; then
+              echo "push succeeded on attempt $i"
+              break
+            fi
+            echo "push failed, retrying ($i/3)..."
+            sleep 5
+          done

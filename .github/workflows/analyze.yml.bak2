@@ -110,6 +110,7 @@ PY
           git config user.name "OSINT Bot"
           git config user.email "bot@users.noreply.github.com"
 
+          # فقط فایل‌های مربوط به همین ident رو stage کن
           git add "data/raw/$IDENT.json" || true
           git add "data/analyzed/$IDENT" || true
           git add "data/index.json" || true
@@ -121,6 +122,7 @@ PY
 
           git commit -m "analyze: $IDENT (${{ steps.ident.outputs.URL }})"
 
+          # pull --rebase + retry برای push
           for i in 1 2 3 4 5; do
             git pull --rebase origin main || (git rebase --abort 2>/dev/null; git pull --rebase origin main || true)
             if git push; then
