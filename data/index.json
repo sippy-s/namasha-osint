@@ -135,5 +135,14 @@
     "comments": 795,
     "report_path": "data/analyzed/MitsuriChannnnnnnnnnnnn/report.md",
     "json_path": "data/analyzed/MitsuriChannnnnnnnnnnnn/result.json"
+  "0d8bca679e0694f9": {
+    "url": "https://www.namasha.com/channel7222314836",
+    "ident": "channel7222314836",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:10:05.502102Z",
+    "videos": 22,
+    "comments": 4269,
+    "report_path": "data/analyzed/channel7222314836/report.md",
+    "json_path": "data/analyzed/channel7222314836/result.json"
   }
 }
