@@ -48,5 +48,15 @@
     "comments": 1556,
     "report_path": "data/analyzed/channel7276947090/report.md",
     "json_path": "data/analyzed/channel7276947090/result.json"
+  },
+  "63631aef167eb179": {
+    "url": "https://www.namasha.com/t.t.t.termam181909401KMMAHAE",
+    "ident": "t.t.t.termam181909401KMMAHAE",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:01:01.153684Z",
+    "videos": 60,
+    "comments": 1632,
+    "report_path": "data/analyzed/t.t.t.termam181909401KMMAHAE/report.md",
+    "json_path": "data/analyzed/t.t.t.termam181909401KMMAHAE/result.json"
   }
 }
