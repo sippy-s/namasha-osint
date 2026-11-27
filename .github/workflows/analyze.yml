@@ -66,6 +66,48 @@ jobs:
           python analyzer/ai_analyzer.py "$IDENT"
           python analyzer/update_index.py "$IDENT"
 
+      - name: Resolve index.json conflicts
+        if: success()
+        run: |
+          if [ -f data/index.json ] && grep -q "<<<<<<<" data/index.json 2>/dev/null; then
+            echo "index.json has conflict markers, resolving..."
+            python - <<'PY'
+import json
+from pathlib import Path
+
+p = Path("data/index.json")
+text = p.read_text("utf-8")
+if "<<<<<<<" in text:
+    lines = text.splitlines()
+    result, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("<<<<<<<"):
+            ours, theirs = [], []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("======="):
+                ours.append(lines[i]); i += 1
+            i += 1
+            while i < len(lines) and not lines[i].startswith(">>>>>>>"):
+                theirs.append(lines[i]); i += 1
+            i += 1
+            try:
+                oj = json.loads("\n".join(ours))
+                tj = json.loads("\n".join(theirs))
+                if isinstance(oj, dict) and isinstance(tj, dict):
+                    merged = dict(tj); merged.update(oj)
+                    result.append(json.dumps(merged, ensure_ascii=False, indent=2))
+                else:
+                    result.extend(ours)
+            except Exception:
+                result.extend(ours)
+        else:
+            result.append(line); i += 1
+    p.write_text("\n".join(result), "utf-8")
+    print("index.json resolved")
+PY
+          fi
+
       - name: Commit and Push
         if: success()
         run: |
@@ -89,7 +131,7 @@ jobs:
 
           # pull --rebase + retry برای push
           for i in 1 2 3 4 5; do
-            git pull --rebase origin main || true
+            git pull --rebase origin main || (git rebase --abort 2>/dev/null; git pull --rebase origin main || true)
             if git push; then
               echo "push succeeded on attempt $i"
               exit 0
