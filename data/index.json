@@ -2,8 +2,11 @@
   "e4b13b411d452e8b": {
     "url": "https://www.namasha.com/HanNani9999999999",
     "ident": "HanNani9999999999",
+  "4b65ca4988ae138b": {
+    "url": "https://www.namasha.com/channel7247719137",
+    "ident": "channel7247719137",
     "kind": "channel",
-    "analyzed_at": "2026-11-27T18:03:35.964021Z",
+    "analyzed_at": "2026-11-27T18:07:43.493606Z",
     "videos": 60,
     "comments": 9869,
     "report_path": "data/analyzed/mlinda/report.md",
@@ -93,5 +96,8 @@
     "comments": 69,
     "report_path": "data/analyzed/HanNani9999999999/report.md",
     "json_path": "data/analyzed/HanNani9999999999/result.json"
+    "comments": 527,
+    "report_path": "data/analyzed/channel7247719137/report.md",
+    "json_path": "data/analyzed/channel7247719137/result.json"
   }
 }
