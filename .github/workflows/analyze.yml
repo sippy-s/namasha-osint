@@ -32,8 +32,8 @@ jobs:
 
       - name: AI Analyze
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
+          TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
+          TOKENHARBOR_MODEL: ${{ secrets.TOKENHARBOR_MODEL }}
         run: |
           set -e
           FILES=$(ls data/raw/*.json 2>/dev/null || true)
