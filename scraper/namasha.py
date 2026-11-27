@@ -312,12 +312,12 @@ def parse_comments(html):
     return out
 
 
-def fetch_comments(session, slug):
+def fetch_comments(session, vid, slug=""):
     all_c = {}
     headers = {"X-Requested-With": "XMLHttpRequest",
-               "Referer": f"{BASE}/v/{slug}", "Accept": "*/*"}
-    for page in range(1, 30):
-        params = {"id": slug}
+               "Referer": f"{BASE}/v/{slug or vid}", "Accept": "*/*"}
+    for page in range(1, 50):
+        params = {"id": vid}
         if page > 1:
             params["page"] = page
         try:
@@ -347,7 +347,7 @@ def fetch_all_comments(session, videos):
 
     def worker(v):
         try:
-            return v["slug"], fetch_comments(session, v["slug"])
+            return v["slug"], fetch_comments(session, v["vid"], v["slug"])
         except Exception as e:
             print(f"  [!] {v['slug']}: {e}")
             return v["slug"], []
