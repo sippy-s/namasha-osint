@@ -1,0 +1,47 @@
+name: Analyze URL
+
+on:
+  repository_dispatch:
+    types: [analyze]
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Namasha URL"
+        required: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install
+        run: pip install requests beautifulsoup4 urllib3 python-dotenv
+
+      - name: Scrape
+        run: |
+          URL="${{ github.event.client_payload.url || github.event.inputs.url }}"
+          python scraper/namasha.py "$URL"
+
+      - name: AI Analyze
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
+        run: |
+          IDENT=$(ls data/raw/*.json | head -1 | xargs basename -s .json)
+          python analyzer/ai_analyzer.py "$IDENT"
+          python analyzer/update_index.py "$IDENT"
+
+      - name: Commit
+        run: |
+          git config user.name "OSINT Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || git commit -m "analyze"
+          git push

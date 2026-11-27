@@ -1,0 +1,10 @@
+name = "namasha-osint-api"
+main = "api.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_ID"
+
+[vars]
+GITHUB_REPO = "REPLACE_WITH_USERNAME/namasha-osint"
