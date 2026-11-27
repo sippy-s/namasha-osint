@@ -153,5 +153,14 @@
     "comments": 784,
     "report_path": "data/analyzed/mahdi958/report.md",
     "json_path": "data/analyzed/mahdi958/result.json"
+  "0f6cae625a3aad0b": {
+    "url": "https://www.namasha.com/channel7254665371",
+    "ident": "channel7254665371",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:12:56.201002Z",
+    "videos": 60,
+    "comments": 1179,
+    "report_path": "data/analyzed/channel7254665371/report.md",
+    "json_path": "data/analyzed/channel7254665371/result.json"
   }
 }
