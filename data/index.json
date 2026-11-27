@@ -1,7 +1,7 @@
 {
-  "e80574788b78cf23": {
-    "url": "https://www.namasha.com/channel7277539672",
-    "ident": "channel7277539672",
+  "e4b13b411d452e8b": {
+    "url": "https://www.namasha.com/HanNani9999999999",
+    "ident": "HanNani9999999999",
     "kind": "channel",
     "analyzed_at": "2026-11-27T18:03:35.964021Z",
     "videos": 60,
@@ -88,5 +88,10 @@
     "comments": 2591,
     "report_path": "data/analyzed/SKZSTAY/report.md",
     "json_path": "data/analyzed/SKZSTAY/result.json"
+    "analyzed_at": "2026-11-27T18:05:58.915397Z",
+    "videos": 20,
+    "comments": 69,
+    "report_path": "data/analyzed/HanNani9999999999/report.md",
+    "json_path": "data/analyzed/HanNani9999999999/result.json"
   }
 }
