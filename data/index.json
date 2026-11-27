@@ -117,5 +117,14 @@
     "comments": 1213,
     "report_path": "data/analyzed/channel7249260535/report.md",
     "json_path": "data/analyzed/channel7249260535/result.json"
+  "4b889a826d6d8ba4": {
+    "url": "https://www.namasha.com/jisoo",
+    "ident": "jisoo",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:09:00.617473Z",
+    "videos": 2,
+    "comments": 844,
+    "report_path": "data/analyzed/jisoo/report.md",
+    "json_path": "data/analyzed/jisoo/result.json"
   }
 }
