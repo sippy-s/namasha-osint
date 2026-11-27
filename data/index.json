@@ -8,5 +8,14 @@
     "comments": 260,
     "report_path": "data/analyzed/RAMIEMMAWATSONSKZBMFXSOLI/report.md",
     "json_path": "data/analyzed/RAMIEMMAWATSONSKZBMFXSOLI/result.json"
+  "bd14e1312b13fac4": {
+    "url": "https://www.namasha.com/channel7113493010",
+    "ident": "channel7113493010",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:29:17.639373Z",
+    "videos": 60,
+    "comments": 5028,
+    "report_path": "data/analyzed/channel7113493010/report.md",
+    "json_path": "data/analyzed/channel7113493010/result.json"
   }
 }
