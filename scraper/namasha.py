@@ -2,9 +2,12 @@
 # -*- coding: utf-8 -*-
 """
 Namasha Scraper — ویدیو تکی + کانال کامل + کامنت‌ها
-سازگار با workflow قبلی:
-    python scraper/namasha.py <url>
-خروجی: data/raw/<ident>.json  (همان فرمت قبلی که ai_analyzer انتظار دارد)
+پشتیبانی از فرمت‌های:
+  - https://www.namasha.com/mlinda
+  - https://www.namasha.com/channel/7272540963
+  - https://www.namasha.com/channel7272540963
+  - https://www.namasha.com/v/OaZH2F64
+خروجی: data/raw/<ident>.json
 """
 import argparse, json, os, re, sys, time, threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -25,25 +28,9 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-COOKIE_FILE = "cookies.json"
 BASE = "https://www.namasha.com"
 TIMEOUT = 20
 PARALLEL_COMMENTS = 5
-
-
-# ============ کوکی/سشن ============
-def load_cookies(path=COOKIE_FILE):
-    if not os.path.exists(path):
-        return {}
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            d = json.load(f)
-    except Exception:
-        return {}
-    if isinstance(d, list):
-        return {c["name"]: c["value"] for c in d
-                if c.get("name") and c.get("value")}
-    return {k: v for k, v in d.items() if isinstance(v, str)}
 
 
 def build_session():
@@ -58,78 +45,43 @@ def build_session():
         "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     })
-    for n, v in load_cookies().items():
-        try:
-            s.cookies.set(n, v, domain=".namasha.com")
-        except Exception:
-            pass
     return s
 
 
 # ============ URL classification ============
 def classify_url(url):
-    """برمی‌گرداند ('video'|'channel', ident)."""
+    """برمی‌گرداند ('video'|'channel', ident, canonical_url)."""
     if not url:
-        return None, None
+        return None, None, None
     u = url.strip().split("?")[0].split("#")[0].rstrip("/")
+
+    # video
     m = re.search(r"namasha\.com/v/([A-Za-z0-9]+)", u)
     if m:
-        return "video", m.group(1)
-    # channel<id>  مثل channel7272540963
+        slug = m.group(1)
+        return "video", slug, f"{BASE}/v/{slug}"
+
+    # channel<id>  ->  channel/<id>
     m = re.search(r"namasha\.com/channel(\d+)$", u)
     if m:
-        return "channel", "channel" + m.group(1)
-    # channel/<id>  یا  channel/<name>
+        cid = m.group(1)
+        return "channel", cid, f"{BASE}/channel/{cid}"
+
+    # channel/<id|name>
     m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", u)
     if m:
-        return "channel", m.group(1)
-    # /<name>  ساده
+        name = m.group(1)
+        return "channel", name, f"{BASE}/channel/{name}"
+
+    # /<name>
     m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", u)
     if m:
         name = m.group(1)
         if name in ("v", "channel", "videoComments", "channelVideos"):
-            return None, None
-        return "channel", name
-    return None, None
+            return None, None, None
+        return "channel", name, f"{BASE}/{name}"
 
-
-def normalize_channel(url):
-    if not url:
-        return None
-    url = url.strip().split("?")[0].split("#")[0].rstrip("/")
-    if not url.startswith("http"):
-        url = f"{BASE}/{url.lstrip('/')}"
-    # channel<id>  ->  channel/<id>
-    m = re.search(r"namasha\.com/channel(\d+)$", url, re.IGNORECASE)
-    if m:
-        return f"{BASE}/channel/{m.group(1)}"
-    # channel/<id|name>
-    m = re.search(r"namasha\.com/channel/?([A-Za-z0-9_\-]+)", url, re.IGNORECASE)
-    if m:
-        return f"{BASE}/channel/{m.group(1)}"
-    # /<name>
-    m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", url)
-    if m:
-        return f"{BASE}/{m.group(1)}"
-    return url
-
-
-def channel_ident(channel_url):
-    if not channel_url:
-        return ""
-    # channel/<id|name>
-    m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", channel_url)
-    if m:
-        return m.group(1)
-    # channel<id>
-    m = re.search(r"namasha\.com/channel(\d+)", channel_url)
-    if m:
-        return m.group(1)
-    # /<name>
-    m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", channel_url)
-    if m:
-        return m.group(1)
-    return ""
+    return None, None, None
 
 
 # ============ Parse video cards ============
@@ -141,9 +93,7 @@ THUMB_RE_ALT = re.compile(
     re.IGNORECASE)
 SLUG_RE = re.compile(r'href="[^"]*?/v/([A-Za-z0-9]+)"')
 TITLE_RE = re.compile(r'<a[^>]+title="([^"]+)"')
-LOAD_MORE_RE = re.compile(
-    r'id="load-more-btn"[^>]*data-params="lastId:(\d+)"')
-LOAD_MORE_RE_ALT = re.compile(r'data-params="lastId:(\d+)"')
+LOAD_MORE_RE = re.compile(r'data-params="lastId:(\d+)"')
 
 
 def parse_video_cards(html):
@@ -168,61 +118,17 @@ def parse_video_cards(html):
 
 
 def get_last_id(html):
-    m = LOAD_MORE_RE.search(html) or LOAD_MORE_RE_ALT.search(html)
+    m = LOAD_MORE_RE.search(html)
     return m.group(1) if m else None
-
-
-# ============ Auto-detect endpoint ============
-def discover_endpoint(session, channel_url, first_html):
-    last_id = get_last_id(first_html)
-    if not last_id:
-        return None
-    ident = channel_ident(channel_url)
-    headers = {"X-Requested-With": "XMLHttpRequest",
-               "Referer": channel_url, "Accept": "*/*"}
-    candidates = [
-        ("POST", channel_url, {"lastId": last_id}),
-        ("GET", channel_url, {"lastId": last_id}),
-        ("POST", f"{BASE}/channelVideos", {"channel": ident, "lastId": last_id}),
-        ("GET", f"{BASE}/channelVideos", {"channel": ident, "lastId": last_id}),
-        ("POST", f"{BASE}/loadMoreChannelVideos", {"channel": ident, "lastId": last_id}),
-        ("GET", f"{BASE}/loadMoreChannelVideos", {"channel": ident, "lastId": last_id}),
-        ("POST", f"{channel_url}/videos", {"lastId": last_id}),
-        ("GET", f"{channel_url}/videos", {"lastId": last_id}),
-        ("POST", f"{BASE}/loadMoreVideos", {"channel": ident, "lastId": last_id}),
-        ("GET", f"{BASE}/loadMoreVideos", {"channel": ident, "lastId": last_id}),
-    ]
-    for method, url, payload in candidates:
-        try:
-            if method == "POST":
-                r = session.post(url, data=payload, headers=headers, timeout=15)
-            else:
-                r = session.get(url, params=payload, headers=headers, timeout=15)
-            if r.status_code != 200:
-                continue
-            if parse_video_cards(r.text):
-                return (method, url)
-            try:
-                j = r.json()
-                for key in ("html", "content", "data", "videos"):
-                    if key in j and isinstance(j[key], str):
-                        if parse_video_cards(j[key]):
-                            return (method, url)
-            except Exception:
-                pass
-        except Exception:
-            continue
-    return None
 
 
 # ============ Fetch all videos ============
 def fetch_channel_videos(session, channel_url, limit=None):
-    channel_url = normalize_channel(channel_url)
     all_videos, seen = {}, set()
     try:
         r = session.get(channel_url, timeout=TIMEOUT)
         if r.status_code != 200:
-            print(f"  [!] status {r.status_code}")
+            print(f"  [!] status {r.status_code} for {channel_url}")
             return []
         first_html = r.text
     except Exception as e:
@@ -242,24 +148,38 @@ def fetch_channel_videos(session, channel_url, limit=None):
     if not last_id:
         return list(all_videos.values())
 
-    endpoint = discover_endpoint(session, channel_url, first_html)
-    if not endpoint:
-        return list(all_videos.values())
-    method, url = endpoint
-
-    ident = channel_ident(channel_url)
+    # تلاش برای endpoint های مختلف
     headers = {"X-Requested-With": "XMLHttpRequest",
                "Referer": channel_url, "Accept": "*/*"}
+    endpoint = None
+    for method, url, payload in [
+        ("POST", channel_url, {"lastId": last_id}),
+        ("GET", channel_url, {"lastId": last_id}),
+        ("POST", f"{BASE}/channelVideos", {"lastId": last_id}),
+    ]:
+        try:
+            if method == "POST":
+                rr = session.post(url, data=payload, headers=headers, timeout=15)
+            else:
+                rr = session.get(url, params=payload, headers=headers, timeout=15)
+            if rr.status_code == 200 and parse_video_cards(rr.text):
+                endpoint = (method, url)
+                break
+        except Exception:
+            continue
+
+    if not endpoint:
+        print("  [i] صفحه‌بندی پیدا نشد — فقط صفحه اول")
+        return list(all_videos.values())
+
+    method, url = endpoint
     page = 2
-    empty = 0
     while True:
         if limit and len(all_videos) >= limit:
             break
         if page > 200:
             break
         payload = {"lastId": last_id}
-        if "channelVideos" in url or "loadMoreChannelVideos" in url or "loadMoreVideos" in url:
-            payload["channel"] = ident
         try:
             if method == "POST":
                 r = session.post(url, data=payload, headers=headers, timeout=15)
@@ -268,16 +188,6 @@ def fetch_channel_videos(session, channel_url, limit=None):
             if r.status_code != 200:
                 break
             page_cards = parse_video_cards(r.text)
-            if not page_cards:
-                try:
-                    j = r.json()
-                    for key in ("html", "content", "data", "videos"):
-                        if key in j and isinstance(j[key], str):
-                            page_cards = parse_video_cards(j[key])
-                            if page_cards:
-                                break
-                except Exception:
-                    pass
             new = 0
             for c in page_cards:
                 if c["vid"] not in seen:
@@ -289,11 +199,7 @@ def fetch_channel_videos(session, channel_url, limit=None):
                 next_last = page_cards[-1]["vid"]
             print(f"  صفحه {page}: +{new} (کل {len(all_videos)})")
             if new == 0:
-                empty += 1
-                if empty >= 2:
-                    break
-            else:
-                empty = 0
+                break
             if not next_last or next_last == last_id:
                 break
             last_id = next_last
@@ -397,28 +303,32 @@ def fetch_all_comments(session, videos):
 
 # ============ Main scrape ============
 def scrape(url):
-    kind, ident = classify_url(url)
+    kind, ident, canonical = classify_url(url)
     if not kind:
-        print("Invalid URL")
+        print(f"Invalid URL: {url}")
         return None
+
     session = build_session()
 
     if kind == "channel":
-        videos = fetch_channel_videos(session, url)
+        print(f"Channel: {canonical} (ident={ident})")
+        videos = fetch_channel_videos(session, canonical)
         if not videos:
             print("No videos found")
             return None
-        ident = channel_ident(normalize_channel(url)) or ident
     else:
+        print(f"Video: {canonical}")
         videos = [{"vid": ident, "slug": ident,
                    "url": f"{BASE}/v/{ident}", "title": ""}]
-        ident = ident
 
-    print(f"{len(videos)} videos")
+    print(f"{len(videos)} videos — fetching comments...")
     comments_map = fetch_all_comments(session, videos)
     return {
-        "kind": kind, "ident": ident, "url": url,
-        "videos": videos, "comments": comments_map,
+        "kind": kind,
+        "ident": ident,
+        "url": canonical,
+        "videos": videos,
+        "comments": comments_map,
     }
 
 
@@ -433,7 +343,6 @@ def main():
         print("Scrape failed")
         return 1
     out = args.output or f"data/raw/{result['ident']}.json"
-    from pathlib import Path
     p = Path(out)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(result, ensure_ascii=False, indent=2), "utf-8")
