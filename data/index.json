@@ -27,5 +27,15 @@
     "comments": 1848,
     "report_path": "data/analyzed/plantweed/report.md",
     "json_path": "data/analyzed/plantweed/result.json"
+  },
+  "ba29f38f3551ced0": {
+    "url": "https://www.namasha.com/BELLTABASSOM",
+    "ident": "BELLTABASSOM",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:29:50.431738Z",
+    "videos": 16,
+    "comments": 1518,
+    "report_path": "data/analyzed/BELLTABASSOM/report.md",
+    "json_path": "data/analyzed/BELLTABASSOM/result.json"
   }
 }
