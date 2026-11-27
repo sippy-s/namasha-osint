@@ -10,9 +10,9 @@ except ImportError:
 
 import requests
 
-API_KEY = os.getenv("OPENROUTER_API_KEY", "")
-MODEL = os.getenv("OPENROUTER_MODEL", "google/gemma-3-27b-it:free")
-API_URL = "https://openrouter.ai/api/v1/chat/completions"
+API_KEY = os.getenv("TOKENHARBOR_API_KEY", "")
+MODEL = os.getenv("TOKENHARBOR_MODEL", "deepseek-v4.1-flash:free")
+API_URL = "https://tokenharbor.ai/v1/chat/completions"
 CACHE_DIR = Path("data/.ai_cache")
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -87,12 +87,10 @@ def prepare_text(comments, max_n=300):
 
 def call_openrouter(prompt, retries=3):
     if not API_KEY:
-        print("OPENROUTER_API_KEY not set"); return None
+        print("TOKENHARBOR_API_KEY not set"); return None
     headers = {
         "Authorization": f"Bearer {API_KEY}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/namasha-osint",
-        "X-Title": "Namasha OSINT",
     }
     payload = {
         "model": MODEL,
@@ -138,7 +136,7 @@ def analyze(raw_data, force=False):
         if cached:
             print(f"  cache hit ({key[:8]})")
             return cached
-    print(f"  calling OpenRouter ({len(text)} chars)...")
+    print(f"  calling TokenHarbor ({len(text)} chars)...")
     result = call_openrouter(f"Analyze these comments:\n\n{text}")
     if result:
         save_cache(key, result)
