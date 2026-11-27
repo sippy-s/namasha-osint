@@ -58,5 +58,14 @@
     "comments": 1632,
     "report_path": "data/analyzed/t.t.t.termam181909401KMMAHAE/report.md",
     "json_path": "data/analyzed/t.t.t.termam181909401KMMAHAE/result.json"
+  "4a1531a537241a82": {
+    "url": "https://www.namasha.com/channel7249210963",
+    "ident": "channel7249210963",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:01:35.996354Z",
+    "videos": 18,
+    "comments": 520,
+    "report_path": "data/analyzed/channel7249210963/report.md",
+    "json_path": "data/analyzed/channel7249210963/result.json"
   }
 }
