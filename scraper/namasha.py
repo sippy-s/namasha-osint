@@ -9,6 +9,7 @@ Namasha Scraper — پشتیبانی از همه فرمت‌های URL
 خروجی: data/raw/<ident>.json
 """
 import argparse, json, os, re, sys, time, threading
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 try:
