@@ -17,45 +17,30 @@ API_URL = "https://tokenharbor.ai/v1/chat/completions"
 CACHE_DIR = Path("data/.ai_cache")
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-CHUNK_SIZE = 250      # کامنت در هر تکه
-MAX_TOKENS = 8000     # حداکثر توکن خروجی هر تکه
+CHUNK_SIZE = 5000  # اگر کامنت‌ها بیشتر از این بود، تکه‌تکه می‌شه
 
 
-SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. وظیفه‌ات تحلیل کامنت‌های یک کانال/ویدیوی نماشا و ساخت پروفایل کامل از **صاحب کانال (main subject)** و افراد مهم اطرافش است.
+SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. از کامنت‌های یک کانال/ویدیوی نماشا، پروفایل کامل **صاحب کانال** و افراد مهم اطرافش را استخراج کن.
 
-## هدف
-اطلاعات پراکنده در کامنت‌ها را به یک پروفایل منسجم، کامل و مستند تبدیل کن.
-
-## خروجی باید این ساختار را داشته باشد (مقادیر نمونه فقط فرمت را نشان می‌دهند، آن‌ها را کپی نکن):
+## ساختار خروجی (مقادیر نمونه فقط فرمت را نشان می‌دهند، آن‌ها را کپی نکن):
 
 {
   "main_subject": {
     "author": null,
     "channel_url": null,
     "names": [],
-    "nicknames": [],
     "age": null,
     "birth_date": null,
-    "birth_sign": null,
-    "education": null,
     "grade": null,
     "field": null,
-    "study_status": null,
-    "school": null,
+    "education": null,
     "city": null,
-    "province": null,
-    "neighborhood": null,
     "height": null,
     "weight": null,
     "mbti": null,
-    "physical": {
-      "hair": null,
-      "eyes": null,
-      "skin": null,
-      "phone": null,
-      "wanted_phone": null,
-      "style": null
-    },
+    "job": null,
+    "relationship_status": null,
+    "physical": {"hair": null, "phone": null, "wanted_phone": null},
     "family": [
       {"relation": null, "name": null, "age": null, "job": null, "detail": null}
     ],
@@ -63,48 +48,24 @@ SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. وظیف�
     "friends": [
       {"name": null, "aliases": [], "relation": null, "city": null, "age": null, "job": null, "family": null, "detail": null}
     ],
-    "enemies_or_tensions": [
-      {"name": null, "issue": null, "outcome": null}
-    ],
     "interests": {
       "colors": [],
       "objects": [],
       "music": null,
       "instruments": [],
-      "instruments_wish": [],
       "anime": [],
-      "movies": [],
-      "games": [],
-      "books": [],
       "hobbies": [],
-      "sports": [],
       "social_media": [],
-      "food": [],
-      "places": [],
       "other": []
     },
     "health": [
       {"issue": null, "detail": null}
     ],
-    "mental_health": null,
     "emotional_state": null,
     "smoking": null,
-    "alcohol": null,
-    "relationship_status": null,
-    "plans": [],
-    "dreams": [],
-    "fears": [],
+    "plans": null,
     "internet": null,
     "device": null,
-    "daily_routine": null,
-    "job": null,
-    "income": null,
-    "language": null,
-    "religion": null,
-    "politics": null,
-    "education_history": [],
-    "travel": [],
-    "pets": [],
     "evidence": {
       "field_name": "متن شاهد دقیق از کامنت"
     }
@@ -115,11 +76,6 @@ SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. وظیف�
       "aliases": [],
       "relation_to_main": null,
       "known_info": null,
-      "age": null,
-      "city": null,
-      "job": null,
-      "family": null,
-      "health": null,
       "quotes": []
     }
   ],
@@ -129,21 +85,9 @@ SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. وظیف�
       "issue": null,
       "detail": null,
       "outcome": null,
-      "dates": null,
       "quotes": []
     }
   ],
-  "events_and_timeline": [
-    {
-      "date": null,
-      "event": null,
-      "people": [],
-      "detail": null,
-      "quotes": []
-    }
-  ],
-  "inside_jokes": [],
-  "recurring_themes": [],
   "channel_owner_voice": null,
   "conversation_summary": null,
   "notable_insights": [],
@@ -151,29 +95,25 @@ SYSTEM_PROMPT = """تو یک تحلیلگر OSINT فارسی هستی. وظیف�
 }
 
 ## قوانین سخت
-0. مقادیر نمونه در ساختار بالا (مثل "معلم ریاضی" یا 12 یا "تهران") فقط برای نشان دادن فرمت هستند. اگر در کامنت‌ها پیدا نشدند، null بذار. هیچ چیزی را از خودت نساز.
-1. فقط چیزی که صریحاً در کامنت‌ها هست — هیچ حدسی نزن.
-2. برای هر فیلد مهم، متن دقیق کامنت شاهد را در evidence ذکر کن.
-3. اگر اطلاعاتی نبود، null بذار.
-4. صاحب کانال را از نام کاربری کانال، کامنت‌های خودش و اشاره دیگران تشخیص بده.
-5. افراد مهم را جدا از صاحب کانال لیست کن.
-6. تنش‌ها/درام‌ها را دقیق ثبت کن.
-7. خروجی: JSON معتبر فارسی.
+0. مقادیر نمونه (مثل "معلم ریاضی" یا 12) فقط فرمت هستند. اگر در کامنت‌ها پیدا نشدند، null بذار. هیچ چیزی از خودت نساز.
+1. فقط چیزی که صریحاً در کامنت‌ها هست.
+2. برای فیلدهای مهم، شاهد دقیق در evidence ذکر کن.
+3. صاحب کانال را از نام کاربری و کامنت‌هایش تشخیص بده.
+4. افراد مهم و تنش‌ها را جدا لیست کن.
+5. خروجی: JSON معتبر فارسی.
 """
 
 
-MERGE_PROMPT = """تو یک ادغام‌کننده اطلاعات OSINT هستی. چند نتیجه تحلیل از تکه‌های مختلف کامنت‌های یک کانال را دریافت می‌کنی. وظیفه‌ات ادغام آن‌ها به **یک پروفایل نهایی منسجم** است.
+MERGE_PROMPT = """تو یک ادغام‌کننده اطلاعات OSINT هستی. چند نتیجه تحلیل از تکه‌های مختلف کامنت‌های یک کانال را دریافت می‌کنی. آن‌ها را به یک پروفایل نهایی منسجم ادغام کن.
 
-## قوانین ادغام
-1. **همه اطلاعات** از همه تکه‌ها را جمع کن — هیچ چیز را حذف نکن.
-2. اگر یک فیلد در چند تکه مقدار متفاوت داشت، **همه مقادیر** را نگه دار (در لیست) یا کامل‌ترین را انتخاب کن.
-3. اگر یک فیلد در یک تکه null بود و در تکه دیگر مقدار داشت، مقدار را بردار.
-4. لیست‌ها (دوستان، خانواده، علایق، ...) را **ادغام کن و تکراری‌ها را حذف کن**.
-5. شواهد (evidence) را کامل نگه دار.
-6. ساختار خروجی دقیقاً مثل ساختار ورودی باشد.
-7. مقادیر نمونه را کپی نکن.
+## قوانین
+1. همه اطلاعات از همه تکه‌ها را جمع کن — هیچ چیز را حذف نکن.
+2. اگر فیلدی در چند تکه مقدار متفاوت داشت، همه مقادیر را نگه دار.
+3. لیست‌ها (دوستان، خانواده، علایق...) را ادغام کن و تکراری‌ها را حذف کن.
+4. مقادیر نمونه را کپی نکن.
+5. ساختار خروجی دقیقاً مثل ساختار ورودی باشد.
 
-خروجی: یک JSON معتبر با همان ساختار.
+خروجی: یک JSON معتبر.
 """
 
 
@@ -191,14 +131,8 @@ def save_cache(key, data):
         json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
 
 
-def prepare_chunks(raw_data):
-    """کامنت‌ها را به تکه‌های CHUNK_SIZEتایی تقسیم می‌کند."""
-    lines = []
-    lines.append(f"# کانال/ویدیو: {raw_data.get('url', '')}")
-    lines.append(f"# نوع: {raw_data.get('kind', '')}")
-    lines.append(f"# شناسه: {raw_data.get('ident', '')}")
-    lines.append("")
-
+def _collect_comments(raw_data):
+    """همه کامنت‌ها را با metadata ویدیو جمع می‌کند."""
     comments = []
     for slug, cs in raw_data.get("comments", {}).items():
         video_title = ""
@@ -216,25 +150,29 @@ def prepare_chunks(raw_data):
                 "text": text,
                 "video": video_title or slug,
             })
-
-    header = "\n".join(lines)
-    chunks = []
-    for i in range(0, len(comments), CHUNK_SIZE):
-        chunk_comments = comments[i:i + CHUNK_SIZE]
-        chunk_lines = [header, f"\n# تکه {i // CHUNK_SIZE + 1} از {(len(comments) + CHUNK_SIZE - 1) // CHUNK_SIZE}"]
-        current_video = None
-        for c in chunk_comments:
-            if c["video"] != current_video:
-                current_video = c["video"]
-                chunk_lines.append(f"\n## ویدیو: {current_video}")
-            reply = " [پاسخ]" if c["reply"] else ""
-            chunk_lines.append(f"- [{c['author']}]{reply} {c['text']}")
-        chunks.append("\n".join(chunk_lines))
-
-    return chunks, len(comments)
+    return comments
 
 
-def call_api(messages, retries=3, max_tokens=MAX_TOKENS):
+def prepare_text(raw_data, comments_slice, chunk_idx=None, total_chunks=None):
+    lines = []
+    lines.append(f"# کانال/ویدیو: {raw_data.get('url', '')}")
+    lines.append(f"# نوع: {raw_data.get('kind', '')}")
+    lines.append(f"# شناسه: {raw_data.get('ident', '')}")
+    if chunk_idx is not None:
+        lines.append(f"# تکه {chunk_idx} از {total_chunks}")
+    lines.append("")
+
+    current_video = None
+    for c in comments_slice:
+        if c["video"] != current_video:
+            current_video = c["video"]
+            lines.append(f"\n## ویدیو: {current_video}")
+        reply = " [پاسخ]" if c["reply"] else ""
+        lines.append(f"- [{c['author']}]{reply} {c['text']}")
+    return "\n".join(lines)
+
+
+def call_api(messages, retries=3, max_tokens=6000):
     if not API_KEY:
         print("TOKENHARBOR_API_KEY not set")
         return None
@@ -253,7 +191,7 @@ def call_api(messages, retries=3, max_tokens=MAX_TOKENS):
             r = requests.post(API_URL, headers=headers, json=payload, timeout=240)
             if r.status_code == 429:
                 print(f"  rate limit ({attempt+1}/{retries})")
-                time.sleep(20 * (attempt + 1))
+                time.sleep(15 * (attempt + 1))
                 continue
             if r.status_code != 200:
                 print(f"  status {r.status_code}: {r.text[:300]}")
@@ -267,69 +205,78 @@ def call_api(messages, retries=3, max_tokens=MAX_TOKENS):
             return json.loads(m.group(0))
         except Exception as e:
             print(f"  attempt {attempt+1}: {e}")
-            time.sleep(10)
+            time.sleep(8)
     return None
 
 
-def analyze_chunk(chunk_text, chunk_idx, total_chunks):
-    key = cache_key("chunk:" + chunk_text)
-    cached = load_cache(key)
-    if cached:
-        print(f"  [تکه {chunk_idx}/{total_chunks}] cache hit")
-        return cached
-    print(f"  [تکه {chunk_idx}/{total_chunks}] calling AI ({len(chunk_text)} chars)...")
-    result = call_api([
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"این کامنت‌ها را تحلیل کن و پروفایل کامل OSINT بساز:\n\n{chunk_text}"},
-    ])
-    if result:
-        save_cache(key, result)
-    return result
+def analyze(raw_data, force=False):
+    comments = _collect_comments(raw_data)
+    if not comments:
+        return None
 
+    total = len(comments)
+    print(f"  {total} comments total")
 
-def merge_chunks(results, raw_data):
-    """نتایج تکه‌ها را با AI ادغام می‌کند. اگر تکه‌ها زیاد باشند، در چند مرحله."""
+    if total <= CHUNK_SIZE:
+        # حالت سریع: یک درخواست
+        text = prepare_text(raw_data, comments)
+        key = cache_key(text)
+        if not force:
+            cached = load_cache(key)
+            if cached:
+                print(f"  cache hit ({key[:8]})")
+                return cached
+        print(f"  calling AI (single request, {len(text)} chars)...")
+        result = call_api([
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"این کامنت‌ها را تحلیل کن:\n\n{text}"},
+        ])
+        if result:
+            save_cache(key, result)
+        return result
+
+    # حالت تکه‌تکه: فقط اگر بیش از CHUNK_SIZE کامنت باشد
+    print(f"  > {CHUNK_SIZE}, chunking into {(total + CHUNK_SIZE - 1) // CHUNK_SIZE} pieces")
+    results = []
+    for i in range(0, total, CHUNK_SIZE):
+        chunk = comments[i:i + CHUNK_SIZE]
+        chunk_idx = i // CHUNK_SIZE + 1
+        total_chunks = (total + CHUNK_SIZE - 1) // CHUNK_SIZE
+        text = prepare_text(raw_data, chunk, chunk_idx, total_chunks)
+        key = cache_key("chunk:" + text)
+        cached = load_cache(key) if not force else None
+        if cached:
+            print(f"  [تکه {chunk_idx}/{total_chunks}] cache hit")
+            results.append(cached)
+            continue
+        print(f"  [تکه {chunk_idx}/{total_chunks}] calling AI ({len(text)} chars)...")
+        r = call_api([
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"این کامنت‌ها را تحلیل کن:\n\n{text}"},
+        ])
+        if r:
+            save_cache(key, r)
+            results.append(r)
+        time.sleep(2)
+
+    if not results:
+        return None
     if len(results) == 1:
         return results[0]
 
+    # Merge
     combined = {"channel_url": raw_data.get("url", ""), "chunks": results}
     combined_text = json.dumps(combined, ensure_ascii=False)
     print(f"  merging {len(results)} chunks ({len(combined_text)} chars)...")
     merged = call_api([
         {"role": "system", "content": MERGE_PROMPT},
         {"role": "user", "content": f"این تکه‌ها را ادغام کن:\n\n{combined_text}"},
-    ], max_tokens=MAX_TOKENS)
+    ], max_tokens=6000)
 
     if not merged:
-        print("  [!] merge failed, using first chunk only")
+        print("  [!] merge failed, using first chunk")
         return results[0]
     return merged
-
-
-def analyze(raw_data, force=False):
-    chunks, total_comments = prepare_chunks(raw_data)
-    if not chunks:
-        return None
-    print(f"  {total_comments} comments in {len(chunks)} chunk(s)")
-
-    results = []
-    for i, chunk in enumerate(chunks, 1):
-        r = analyze_chunk(chunk, i, len(chunks))
-        if r:
-            results.append(r)
-        time.sleep(2)
-
-    if not results:
-        return None
-
-    if len(results) == 1:
-        final = results[0]
-    else:
-        final = merge_chunks(results, raw_data)
-
-    if final and not final.get("main_subject", {}).get("channel_url"):
-        final.setdefault("main_subject", {})["channel_url"] = raw_data.get("url", "")
-    return final
 
 
 def _fmt(v):
@@ -357,10 +304,7 @@ def write_report(out_path, ai, ident, raw):
     with open(out_path, "w", encoding="utf-8") as fp:
         fp.write(f"# Analysis - {ident}\n\n")
         fp.write(f"_Date: {time.strftime('%Y-%m-%d %H:%M:%S')}_\n")
-        fp.write(f"_Model: {MODEL}_\n")
-        total_c = sum(len(v) for v in raw.get("comments", {}).values())
-        fp.write(f"_Videos: {len(raw.get('videos', []))}, Comments: {total_c}_\n\n")
-
+        fp.write(f"_Model: {MODEL}_\n\n")
         if not ai:
             fp.write("Empty result\n")
             return
@@ -375,26 +319,22 @@ def write_report(out_path, ai, ident, raw):
             fp.write("### اطلاعات شخصی\n\n")
             fields = [
                 ("names", "اسم‌ها"),
-                ("nicknames", "لقب‌ها"),
                 ("age", "سن"),
                 ("birth_date", "متولد"),
-                ("birth_sign", "برج"),
                 ("grade", "پایه"),
                 ("field", "رشته"),
                 ("education", "تحصیلات"),
-                ("study_status", "وضعیت تحصیلی"),
-                ("school", "مدرسه"),
                 ("city", "شهر"),
-                ("province", "استان"),
-                ("neighborhood", "محله"),
                 ("height", "قد"),
                 ("weight", "وزن"),
                 ("mbti", "MBTI"),
                 ("job", "شغل"),
-                ("income", "درآمد"),
-                ("language", "زبان"),
-                ("religion", "مذهب"),
-                ("politics", "سیاست"),
+                ("relationship_status", "وضعیت رابطه"),
+                ("smoking", "سیگار"),
+                ("internet", "اینترنت"),
+                ("device", "دستگاه"),
+                ("plans", "برنامه‌ها"),
+                ("emotional_state", "وضعیت روحی"),
             ]
             for key, label in fields:
                 v = ms.get(key)
@@ -452,15 +392,6 @@ def write_report(out_path, ai, ident, raw):
                     if parts:
                         fp.write(f"- {' '.join(parts)}\n")
 
-            enemies = ms.get("enemies_or_tensions") or []
-            if enemies:
-                fp.write("\n### دشمنان/تنش‌ها (خلاصه)\n\n")
-                for e in enemies:
-                    fp.write(f"- {e.get('name', '?')}: {e.get('issue', '')}")
-                    if e.get("outcome"):
-                        fp.write(f" → {e['outcome']}")
-                    fp.write("\n")
-
             interests = ms.get("interests")
             if interests and isinstance(interests, dict):
                 fp.write("\n### علایق\n\n")
@@ -477,32 +408,6 @@ def write_report(out_path, ai, ident, raw):
                     detail = f" — {h['detail']}" if h.get("detail") else ""
                     fp.write(f"- {h['issue']}{detail}\n")
 
-            for key, label in [
-                ("mental_health", "سلامت روان"),
-                ("emotional_state", "وضعیت روحی"),
-                ("smoking", "سیگار"),
-                ("alcohol", "الکل"),
-                ("relationship_status", "وضعیت رابطه"),
-                ("internet", "اینترنت"),
-                ("device", "دستگاه"),
-                ("daily_routine", "روتین روزانه"),
-            ]:
-                v = ms.get(key)
-                if _has(v):
-                    fp.write(f"- **{label}:** {_fmt(v)}\n")
-
-            for key, label in [
-                ("plans", "برنامه‌ها"),
-                ("dreams", "آرزوها"),
-                ("fears", "ترس‌ها"),
-                ("education_history", "سابقه تحصیلی"),
-                ("travel", "سفرها"),
-                ("pets", "حیوانات خانگی"),
-            ]:
-                v = ms.get(key)
-                if _has(v):
-                    fp.write(f"- **{label}:** {_fmt(v)}\n")
-
             ev = ms.get("evidence") or {}
             if ev:
                 fp.write("\n### شواهد اصلی\n\n")
@@ -518,11 +423,6 @@ def write_report(out_path, ai, ident, raw):
                 for key, label in [
                     ("aliases", "نام‌های دیگر"),
                     ("relation_to_main", "نسبت"),
-                    ("age", "سن"),
-                    ("city", "شهر"),
-                    ("job", "شغل"),
-                    ("family", "خانواده"),
-                    ("health", "سلامتی"),
                     ("known_info", "اطلاعات"),
                 ]:
                     v = p.get(key)
@@ -541,7 +441,6 @@ def write_report(out_path, ai, ident, raw):
                     ("issue", "موضوع"),
                     ("detail", "جزئیات"),
                     ("outcome", "نتیجه"),
-                    ("dates", "تاریخ"),
                 ]:
                     v = t.get(key)
                     if _has(v):
@@ -549,31 +448,6 @@ def write_report(out_path, ai, ident, raw):
                 for q in t.get("quotes") or []:
                     fp.write(f"> {q}\n\n")
                 fp.write("\n")
-
-        events = ai.get("events_and_timeline") or []
-        if events:
-            fp.write(f"\n## رویدادها و جدول زمانی ({len(events)})\n\n")
-            for e in events:
-                fp.write(f"- **{e.get('date', '?')}:** {e.get('event', '?')}")
-                if e.get("people"):
-                    fp.write(f" (افراد: {_fmt(e['people'])})")
-                fp.write("\n")
-                if e.get("detail"):
-                    fp.write(f"  - {e['detail']}\n")
-                for q in e.get("quotes") or []:
-                    fp.write(f"  > {q}\n")
-
-        jokes = ai.get("inside_jokes") or []
-        if jokes:
-            fp.write("\n## شوخی‌های داخلی\n\n")
-            for j in jokes:
-                fp.write(f"- {j}\n")
-
-        themes = ai.get("recurring_themes") or []
-        if themes:
-            fp.write("\n## موضوعات تکرارشونده\n\n")
-            for th in themes:
-                fp.write(f"- {th}\n")
 
         if ai.get("channel_owner_voice"):
             fp.write(f"\n## صدای صاحب کانال\n\n{ai['channel_owner_voice']}\n\n")
@@ -601,7 +475,6 @@ def main():
         print(f"Missing: {raw_path}")
         sys.exit(1)
     raw = json.loads(raw_path.read_text("utf-8"))
-    print(f"Analyzing: {ident}")
     ai = analyze(raw)
     out_dir = Path(f"data/analyzed/{ident}")
     out_dir.mkdir(parents=True, exist_ok=True)
