@@ -75,9 +75,21 @@ def classify_url(url):
     m = re.search(r"namasha\.com/v/([A-Za-z0-9]+)", u)
     if m:
         return "video", m.group(1)
-    m = re.search(r"namasha\.com/(?:channel/?)?([A-Za-z0-9_\-\.]+)", u)
+    # channel<id>  مثل channel7272540963
+    m = re.search(r"namasha\.com/channel(\d+)$", u)
+    if m:
+        return "channel", "channel" + m.group(1)
+    # channel/<id>  یا  channel/<name>
+    m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", u)
     if m:
         return "channel", m.group(1)
+    # /<name>  ساده
+    m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", u)
+    if m:
+        name = m.group(1)
+        if name in ("v", "channel", "videoComments", "channelVideos"):
+            return None, None
+        return "channel", name
     return None, None
 
 
@@ -87,11 +99,15 @@ def normalize_channel(url):
     url = url.strip().split("?")[0].split("#")[0].rstrip("/")
     if not url.startswith("http"):
         url = f"{BASE}/{url.lstrip('/')}"
-    if re.search(r"namasha\.com/channel", url, re.IGNORECASE):
-        m = re.search(r"namasha\.com/channel/?([A-Za-z0-9_\-]+)",
-                      url, re.IGNORECASE)
-        if m:
-            return f"{BASE}/channel/{m.group(1)}"
+    # channel<id>  ->  channel/<id>
+    m = re.search(r"namasha\.com/channel(\d+)$", url, re.IGNORECASE)
+    if m:
+        return f"{BASE}/channel/{m.group(1)}"
+    # channel/<id|name>
+    m = re.search(r"namasha\.com/channel/?([A-Za-z0-9_\-]+)", url, re.IGNORECASE)
+    if m:
+        return f"{BASE}/channel/{m.group(1)}"
+    # /<name>
     m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", url)
     if m:
         return f"{BASE}/{m.group(1)}"
@@ -99,9 +115,21 @@ def normalize_channel(url):
 
 
 def channel_ident(channel_url):
-    m = re.search(r"namasha\.com/(?:channel/?)?([A-Za-z0-9_\-\.]+)",
-                  channel_url or "")
-    return m.group(1) if m else ""
+    if not channel_url:
+        return ""
+    # channel/<id|name>
+    m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", channel_url)
+    if m:
+        return m.group(1)
+    # channel<id>
+    m = re.search(r"namasha\.com/channel(\d+)", channel_url)
+    if m:
+        return m.group(1)
+    # /<name>
+    m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", channel_url)
+    if m:
+        return m.group(1)
+    return ""
 
 
 # ============ Parse video cards ============
