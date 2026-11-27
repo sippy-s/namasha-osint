@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Namasha Scraper — ویدیو تکی + کانال کامل + کامنت‌ها
+پشتیبانی از فرمت‌های:
+  - https://www.namasha.com/mlinda
+  - https://www.namasha.com/channel/7272540963
+  - https://www.namasha.com/channel7272540963
+  - https://www.namasha.com/v/OaZH2F64
+خروجی: data/raw/<ident>.json
+"""
+import argparse, json, os, re, sys, time, threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+try:
+    from bs4 import BeautifulSoup
+except ImportError:
+    print("pip install beautifulsoup4"); sys.exit(1)
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+BASE = "https://www.namasha.com"
+TIMEOUT = 20
+PARALLEL_COMMENTS = 5
+
+
+def build_session():
+    s = requests.Session()
+    retry = Retry(total=3, backoff_factor=0.5,
+                  status_forcelist=[429, 502, 503, 504])
+    s.mount("https://", HTTPAdapter(max_retries=retry,
+                                     pool_connections=32, pool_maxsize=64))
+    s.headers.update({
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"),
+        "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    })
+    return s
+
+
+# ============ URL classification ============
+def classify_url(url):
+    """برمی‌گرداند ('video'|'channel', ident, canonical_url)."""
+    if not url:
+        return None, None, None
+    u = url.strip().split("?")[0].split("#")[0].rstrip("/")
+
+    # video
+    m = re.search(r"namasha\.com/v/([A-Za-z0-9]+)", u)
+    if m:
+        slug = m.group(1)
+        return "video", slug, f"{BASE}/v/{slug}"
+
+    # channel<id>  ->  channel/<id>
+    m = re.search(r"namasha\.com/channel(\d+)$", u)
+    if m:
+        cid = m.group(1)
+        return "channel", cid, f"{BASE}/channel/{cid}"
+
+    # channel/<id|name>
+    m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", u)
+    if m:
+        name = m.group(1)
+        return "channel", name, f"{BASE}/channel/{name}"
+
+    # /<name>
+    m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", u)
+    if m:
+        name = m.group(1)
+        if name in ("v", "channel", "videoComments", "channelVideos"):
+            return None, None, None
+        return "channel", name, f"{BASE}/{name}"
+
+    return None, None, None
+
+
+# ============ Parse video cards ============
+THUMB_RE = re.compile(
+    r'<div[^>]*class="[^"]*thumbnail[^"]*"[^>]*data-id="(\d+)"',
+    re.IGNORECASE)
+THUMB_RE_ALT = re.compile(
+    r'<div[^>]*data-id="(\d+)"[^>]*class="[^"]*thumbnail[^"]*"',
+    re.IGNORECASE)
+SLUG_RE = re.compile(r'href="[^"]*?/v/([A-Za-z0-9]+)"')
+TITLE_RE = re.compile(r'<a[^>]+title="([^"]+)"')
+LOAD_MORE_RE = re.compile(r'data-params="lastId:(\d+)"')
+
+
+def parse_video_cards(html):
+    out, seen = [], set()
+    for regex in (THUMB_RE, THUMB_RE_ALT):
+        for m in regex.finditer(html):
+            vid = m.group(1)
+            if vid in seen:
+                continue
+            block = html[m.end():m.end() + 2500]
+            slug_m = SLUG_RE.search(block)
+            title_m = TITLE_RE.search(block)
+            if slug_m:
+                seen.add(vid)
+                out.append({
+                    "vid": vid,
+                    "slug": slug_m.group(1),
+                    "url": f"{BASE}/v/{slug_m.group(1)}",
+                    "title": title_m.group(1).strip() if title_m else "",
+                })
+    return out
+
+
+def get_last_id(html):
+    m = LOAD_MORE_RE.search(html)
+    return m.group(1) if m else None
+
+
+# ============ Fetch all videos ============
+def fetch_channel_videos(session, channel_url, limit=None):
+    all_videos, seen = {}, set()
+    try:
+        r = session.get(channel_url, timeout=TIMEOUT)
+        if r.status_code != 200:
+            print(f"  [!] status {r.status_code} for {channel_url}")
+            return []
+        first_html = r.text
+    except Exception as e:
+        print(f"  [!] {e}")
+        return []
+
+    for c in parse_video_cards(first_html):
+        if c["vid"] not in seen:
+            seen.add(c["vid"])
+            all_videos[c["vid"]] = c
+    print(f"  صفحه 1: {len(all_videos)} ویدیو")
+
+    if limit and len(all_videos) >= limit:
+        return list(all_videos.values())[:limit]
+
+    last_id = get_last_id(first_html)
+    if not last_id:
+        return list(all_videos.values())
+
+    # تلاش برای endpoint های مختلف
+    headers = {"X-Requested-With": "XMLHttpRequest",
+               "Referer": channel_url, "Accept": "*/*"}
+    endpoint = None
+    for method, url, payload in [
+        ("POST", channel_url, {"lastId": last_id}),
+        ("GET", channel_url, {"lastId": last_id}),
+        ("POST", f"{BASE}/channelVideos", {"lastId": last_id}),
+    ]:
+        try:
+            if method == "POST":
+                rr = session.post(url, data=payload, headers=headers, timeout=15)
+            else:
+                rr = session.get(url, params=payload, headers=headers, timeout=15)
+            if rr.status_code == 200 and parse_video_cards(rr.text):
+                endpoint = (method, url)
+                break
+        except Exception:
+            continue
+
+    if not endpoint:
+        print("  [i] صفحه‌بندی پیدا نشد — فقط صفحه اول")
+        return list(all_videos.values())
+
+    method, url = endpoint
+    page = 2
+    while True:
+        if limit and len(all_videos) >= limit:
+            break
+        if page > 200:
+            break
+        payload = {"lastId": last_id}
+        try:
+            if method == "POST":
+                r = session.post(url, data=payload, headers=headers, timeout=15)
+            else:
+                r = session.get(url, params=payload, headers=headers, timeout=15)
+            if r.status_code != 200:
+                break
+            page_cards = parse_video_cards(r.text)
+            new = 0
+            for c in page_cards:
+                if c["vid"] not in seen:
+                    seen.add(c["vid"])
+                    all_videos[c["vid"]] = c
+                    new += 1
+            next_last = get_last_id(r.text)
+            if not next_last and page_cards:
+                next_last = page_cards[-1]["vid"]
+            print(f"  صفحه {page}: +{new} (کل {len(all_videos)})")
+            if new == 0:
+                break
+            if not next_last or next_last == last_id:
+                break
+            last_id = next_last
+            page += 1
+            time.sleep(0.2)
+        except Exception as e:
+            print(f"  [!] خطا صفحه {page}: {e}")
+            break
+    return list(all_videos.values())
+
+
+# ============ Comments ============
+def parse_comments(html):
+    soup = BeautifulSoup(html, "html.parser")
+    out = []
+    for div in soup.find_all("div", class_="comment"):
+        classes = div.get("class", [])
+        cid = div.get("data-id", "")
+        parent = div.get("data-parent-id") or ""
+        author_a = div.find("a", class_="comment-author")
+        author = author_a.get("title", "") if author_a else ""
+        author_url = author_a.get("href", "") if author_a else ""
+        time_el = div.find("time")
+        ts = time_el.get_text(strip=True) if time_el else ""
+        text_p = div.find("p", class_="comment-text")
+        text = ""
+        if text_p:
+            for img in text_p.find_all("img"):
+                alt = img.get("alt", "")
+                img.replace_with(f"[{alt}]" if alt else "")
+            text = text_p.get_text().strip()
+        like_btn = div.find("button", class_="comment-rate-btn")
+        likes = "0"
+        if like_btn:
+            ls = like_btn.find("span", class_="comment-rate-count")
+            if ls:
+                likes = ls.get_text(strip=True)
+        out.append({
+            "id": cid, "parent_id": parent,
+            "reply": "reply" in classes,
+            "author": author, "author_url": author_url,
+            "time": ts, "text": text, "likes": likes,
+        })
+    return out
+
+
+def fetch_comments(session, vid, slug=""):
+    all_c = {}
+    headers = {"X-Requested-With": "XMLHttpRequest",
+               "Referer": f"{BASE}/v/{slug or vid}", "Accept": "*/*"}
+    for page in range(1, 50):
+        params = {"id": vid}
+        if page > 1:
+            params["page"] = page
+        try:
+            r = session.get(f"{BASE}/videoComments", params=params,
+                            headers=headers, timeout=TIMEOUT)
+            if r.status_code != 200:
+                break
+            comments = parse_comments(r.text)
+            new = 0
+            for c in comments:
+                if c["id"] and c["id"] not in all_c:
+                    all_c[c["id"]] = c
+                    new += 1
+            if new == 0:
+                break
+            time.sleep(0.15)
+        except Exception:
+            break
+    return list(all_c.values())
+
+
+def fetch_all_comments(session, videos):
+    results = {}
+    done = 0
+    total = len(videos)
+    lock = threading.Lock()
+
+    def worker(v):
+        try:
+            return v["slug"], fetch_comments(session, v["vid"], v["slug"])
+        except Exception as e:
+            print(f"  [!] {v['slug']}: {e}")
+            return v["slug"], []
+
+    with ThreadPoolExecutor(max_workers=PARALLEL_COMMENTS) as pool:
+        futures = {pool.submit(worker, v): v for v in videos}
+        for fut in as_completed(futures):
+            v = futures[fut]
+            try:
+                slug, comments = fut.result()
+            except Exception:
+                continue
+            with lock:
+                results[slug] = comments
+                done += 1
+                print(f"  [{done}/{total}] {slug} -> {len(comments)} comments")
+    return results
+
+
+# ============ Main scrape ============
+def scrape(url):
+    kind, ident, canonical = classify_url(url)
+    if not kind:
+        print(f"Invalid URL: {url}")
+        return None
+
+    session = build_session()
+
+    if kind == "channel":
+        print(f"Channel: {canonical} (ident={ident})")
+        videos = fetch_channel_videos(session, canonical)
+        if not videos:
+            print("No videos found")
+            return None
+    else:
+        print(f"Video: {canonical}")
+        videos = [{"vid": ident, "slug": ident,
+                   "url": f"{BASE}/v/{ident}", "title": ""}]
+
+    print(f"{len(videos)} videos — fetching comments...")
+    comments_map = fetch_all_comments(session, videos)
+    return {
+        "kind": kind,
+        "ident": ident,
+        "url": canonical,
+        "videos": videos,
+        "comments": comments_map,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url", nargs="?")
+    ap.add_argument("--output", "-o", default=None)
+    args = ap.parse_args()
+    url = args.url or input("URL: ").strip()
+    result = scrape(url)
+    if not result:
+        print("Scrape failed")
+        return 1
+    out = args.output or f"data/raw/{result['ident']}.json"
+    p = Path(out)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(result, ensure_ascii=False, indent=2), "utf-8")
+    print(f"Saved: {p}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Namasha Scraper — ویدیو تکی + کانال کامل + کامنت‌ها
-پشتیبانی از فرمت‌های:
-  - https://www.namasha.com/mlinda
-  - https://www.namasha.com/channel/7272540963
-  - https://www.namasha.com/channel7272540963
-  - https://www.namasha.com/v/OaZH2F64
+Namasha Scraper — پشتیبانی از همه فرمت‌های URL
+  - https://www.namasha.com/mlinda            → اسم کانال
+  - https://www.namasha.com/channel7272540963 → اسم کانال (شروع با channel)
+  - https://www.namasha.com/channel/7272540963 → مسیر channel/<id>
+  - https://www.namasha.com/v/OaZH2F64         → ویدیو
 خروجی: data/raw/<ident>.json
 """
 import argparse, json, os, re, sys, time, threading
@@ -50,30 +49,27 @@ def build_session():
 
 # ============ URL classification ============
 def classify_url(url):
-    """برمی‌گرداند ('video'|'channel', ident, canonical_url)."""
+    """
+    برمی‌گرداند (kind, ident, canonical_url)
+    """
     if not url:
         return None, None, None
     u = url.strip().split("?")[0].split("#")[0].rstrip("/")
 
-    # video
+    # 1) video
     m = re.search(r"namasha\.com/v/([A-Za-z0-9]+)", u)
     if m:
         slug = m.group(1)
         return "video", slug, f"{BASE}/v/{slug}"
 
-    # channel<id>  ->  channel/<id>
-    m = re.search(r"namasha\.com/channel(\d+)$", u)
-    if m:
-        cid = m.group(1)
-        return "channel", cid, f"{BASE}/channel/{cid}"
-
-    # channel/<id|name>
+    # 2) channel/<id|name>  (با اسلش)
     m = re.search(r"namasha\.com/channel/([A-Za-z0-9_\-\.]+)", u)
     if m:
         name = m.group(1)
         return "channel", name, f"{BASE}/channel/{name}"
 
-    # /<name>
+    # 3) channel<id>  یا  هر اسم دیگر (بدون اسلش)
+    #    نکته: channel7272540963 اسم کانال است، نه channel/<id>
     m = re.search(r"namasha\.com/([A-Za-z0-9_\-\.]+)$", u)
     if m:
         name = m.group(1)
@@ -148,7 +144,6 @@ def fetch_channel_videos(session, channel_url, limit=None):
     if not last_id:
         return list(all_videos.values())
 
-    # تلاش برای endpoint های مختلف
     headers = {"X-Requested-With": "XMLHttpRequest",
                "Referer": channel_url, "Accept": "*/*"}
     endpoint = None
