@@ -18,5 +18,15 @@
     "comments": 620,
     "report_path": "data/analyzed/channel7272540963/report.md",
     "json_path": "data/analyzed/channel7272540963/result.json"
+  },
+  "2dde4d1fbdb92c39": {
+    "url": "https://www.namasha.com/Mozhi.zh.in.ha",
+    "ident": "Mozhi.zh.in.ha",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T17:19:01.029462Z",
+    "videos": 60,
+    "comments": 2183,
+    "report_path": "data/analyzed/Mozhi.zh.in.ha/report.md",
+    "json_path": "data/analyzed/Mozhi.zh.in.ha/result.json"
   }
 }
