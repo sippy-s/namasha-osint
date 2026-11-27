@@ -108,5 +108,14 @@
     "comments": 3405,
     "report_path": "data/analyzed/KIMMELLIA15/report.md",
     "json_path": "data/analyzed/KIMMELLIA15/result.json"
+  "f098c2bfc371b694": {
+    "url": "https://www.namasha.com/channel7249260535",
+    "ident": "channel7249260535",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:08:36.260479Z",
+    "videos": 60,
+    "comments": 1213,
+    "report_path": "data/analyzed/channel7249260535/report.md",
+    "json_path": "data/analyzed/channel7249260535/result.json"
   }
 }
