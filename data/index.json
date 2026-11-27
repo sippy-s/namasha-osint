@@ -17,5 +17,15 @@
     "comments": 5028,
     "report_path": "data/analyzed/channel7113493010/report.md",
     "json_path": "data/analyzed/channel7113493010/result.json"
+  },
+  "de897e78fd75431f": {
+    "url": "https://www.namasha.com/plantweed",
+    "ident": "plantweed",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:29:32.690433Z",
+    "videos": 40,
+    "comments": 1848,
+    "report_path": "data/analyzed/plantweed/report.md",
+    "json_path": "data/analyzed/plantweed/result.json"
   }
 }
