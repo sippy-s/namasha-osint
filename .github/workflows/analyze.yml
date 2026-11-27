@@ -9,6 +9,11 @@ on:
         description: "Namasha URL (video or channel)"
         required: true
 
+# جلوگیری از اجرای همزمان چند workflow روی یک ریپو
+concurrency:
+  group: analyze-${{ github.event.client_payload.url || github.event.inputs.url }}
+  cancel-in-progress: false
+
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -16,6 +21,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -24,41 +31,71 @@ jobs:
       - name: Install
         run: pip install requests beautifulsoup4 urllib3 python-dotenv
 
-      - name: Scrape
+      - name: Resolve IDENT from URL
+        id: ident
         run: |
           URL="${{ github.event.client_payload.url || github.event.inputs.url }}"
-          echo "Scraping: $URL"
+          echo "URL=$URL" >> $GITHUB_OUTPUT
+          IDENT=$(python -c "import sys; sys.path.insert(0, 'scraper'); from namasha import classify_url; k, i, c = classify_url('$URL'); print(i or '')")
+          if [ -z "$IDENT" ]; then
+            echo "::error::Invalid URL: $URL"
+            exit 1
+          fi
+          echo "IDENT=$IDENT" >> $GITHUB_OUTPUT
+          echo "Resolved IDENT=$IDENT for URL=$URL"
+
+      - name: Scrape
+        run: |
+          URL="${{ steps.ident.outputs.URL }}"
+          IDENT="${{ steps.ident.outputs.IDENT }}"
+          echo "Scraping: $URL (ident=$IDENT)"
           python scraper/namasha.py "$URL"
+          if [ ! -f "data/raw/$IDENT.json" ]; then
+            echo "::error::Scrape did not produce data/raw/$IDENT.json"
+            exit 1
+          fi
+          echo "Scraped: data/raw/$IDENT.json ($(wc -c < data/raw/$IDENT.json) bytes)"
 
       - name: AI Analyze
         env:
           TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
           TOKENHARBOR_MODEL: ${{ secrets.TOKENHARBOR_MODEL }}
         run: |
-          set -e
-          FILES=$(ls data/raw/*.json 2>/dev/null || true)
-          if [ -z "$FILES" ]; then
-            echo "::error::هیچ فایل raw ساخته نشد — اسکرپ شکست خورد."
-            exit 1
-          fi
-          IDENT=$(echo "$FILES" | head -1 | xargs basename -s .json)
+          IDENT="${{ steps.ident.outputs.IDENT }}"
           echo "Analyzing: $IDENT"
           python analyzer/ai_analyzer.py "$IDENT"
           python analyzer/update_index.py "$IDENT"
 
-      - name: Commit
+      - name: Commit and Push
         if: success()
         run: |
+          IDENT="${{ steps.ident.outputs.IDENT }}"
           git config user.name "OSINT Bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/
-          git diff --staged --quiet || git commit -m "analyze: ${{ github.event.client_payload.url || github.event.inputs.url }}"
-          for i in 1 2 3; do
+
+          # فقط فایل‌های مربوط به همین ident رو stage کن
+          git add "data/raw/$IDENT.json" || true
+          git add "data/analyzed/$IDENT" || true
+          git add "data/index.json" || true
+          # cache رو هم commit کن تا اجراهای بعدی سریع‌تر باشن
+          git add "data/.ai_cache" 2>/dev/null || true
+
+          if git diff --staged --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+
+          git commit -m "analyze: $IDENT (${{ steps.ident.outputs.URL }})"
+
+          # pull --rebase + retry برای push
+          for i in 1 2 3 4 5; do
             git pull --rebase origin main || true
             if git push; then
               echo "push succeeded on attempt $i"
-              break
+              exit 0
             fi
-            echo "push failed, retrying ($i/3)..."
+            echo "push failed, retrying ($i/5)..."
             sleep 5
           done
+          echo "::error::push failed after 5 attempts"
+          exit 1
