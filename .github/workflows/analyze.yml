@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Namasha URL"
+        description: "Namasha URL (video or channel)"
         required: true
 
 jobs:
@@ -27,6 +27,7 @@ jobs:
       - name: Scrape
         run: |
           URL="${{ github.event.client_payload.url || github.event.inputs.url }}"
+          echo "Scraping: $URL"
           python scraper/namasha.py "$URL"
 
       - name: AI Analyze
@@ -34,11 +35,19 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
         run: |
-          IDENT=$(ls data/raw/*.json | head -1 | xargs basename -s .json)
+          set -e
+          FILES=$(ls data/raw/*.json 2>/dev/null || true)
+          if [ -z "$FILES" ]; then
+            echo "::error::هیچ فایل raw ساخته نشد — اسکرپ شکست خورد."
+            exit 1
+          fi
+          IDENT=$(echo "$FILES" | head -1 | xargs basename -s .json)
+          echo "Analyzing: $IDENT"
           python analyzer/ai_analyzer.py "$IDENT"
           python analyzer/update_index.py "$IDENT"
 
       - name: Commit
+        if: success()
         run: |
           git config user.name "OSINT Bot"
           git config user.email "bot@users.noreply.github.com"
