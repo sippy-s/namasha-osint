@@ -1,1 +1,12 @@
-{}
+{
+  "8429e0d94ab2bd3b": {
+    "url": "https://www.namasha.com/mlinda",
+    "ident": "mlinda",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T11:44:59.490683Z",
+    "videos": 60,
+    "comments": 0,
+    "report_path": "data/analyzed/mlinda/report.md",
+    "json_path": "data/analyzed/mlinda/result.json"
+  }
+}
