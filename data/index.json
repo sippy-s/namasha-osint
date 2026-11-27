@@ -79,5 +79,14 @@
     "comments": 36,
     "report_path": "data/analyzed/channel7277539672/report.md",
     "json_path": "data/analyzed/channel7277539672/result.json"
+  "6b979eac87fbc35a": {
+    "url": "https://www.namasha.com/SKZSTAY",
+    "ident": "SKZSTAY",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T18:04:54.065743Z",
+    "videos": 9,
+    "comments": 2591,
+    "report_path": "data/analyzed/SKZSTAY/report.md",
+    "json_path": "data/analyzed/SKZSTAY/result.json"
   }
 }
