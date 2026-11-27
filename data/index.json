@@ -1,41 +1,12 @@
 {
-  "519c783b7c253169": {
-    "url": "https://www.namasha.com/RAMIEMMAWATSONSKZBMFXSOLI",
-    "ident": "RAMIEMMAWATSONSKZBMFXSOLI",
+  "34dcc746e0c2d3b3": {
+    "url": "https://www.namasha.com/channel7247521719",
+    "ident": "channel7247521719",
     "kind": "channel",
-    "analyzed_at": "2026-11-27T18:26:04.332533Z",
-    "videos": 8,
-    "comments": 260,
-    "report_path": "data/analyzed/RAMIEMMAWATSONSKZBMFXSOLI/report.md",
-    "json_path": "data/analyzed/RAMIEMMAWATSONSKZBMFXSOLI/result.json"
-  "bd14e1312b13fac4": {
-    "url": "https://www.namasha.com/channel7113493010",
-    "ident": "channel7113493010",
-    "kind": "channel",
-    "analyzed_at": "2026-11-27T18:29:17.639373Z",
+    "analyzed_at": "2026-11-27T18:33:45.541727Z",
     "videos": 60,
-    "comments": 5028,
-    "report_path": "data/analyzed/channel7113493010/report.md",
-    "json_path": "data/analyzed/channel7113493010/result.json"
-  },
-  "de897e78fd75431f": {
-    "url": "https://www.namasha.com/plantweed",
-    "ident": "plantweed",
-    "kind": "channel",
-    "analyzed_at": "2026-11-27T18:29:32.690433Z",
-    "videos": 40,
-    "comments": 1848,
-    "report_path": "data/analyzed/plantweed/report.md",
-    "json_path": "data/analyzed/plantweed/result.json"
-  },
-  "ba29f38f3551ced0": {
-    "url": "https://www.namasha.com/BELLTABASSOM",
-    "ident": "BELLTABASSOM",
-    "kind": "channel",
-    "analyzed_at": "2026-11-27T18:29:50.431738Z",
-    "videos": 16,
-    "comments": 1518,
-    "report_path": "data/analyzed/BELLTABASSOM/report.md",
-    "json_path": "data/analyzed/BELLTABASSOM/result.json"
+    "comments": 2790,
+    "report_path": "data/analyzed/channel7247521719/report.md",
+    "json_path": "data/analyzed/channel7247521719/result.json"
   }
 }
