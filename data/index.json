@@ -1,9 +1,9 @@
 {
-  "8429e0d94ab2bd3b": {
-    "url": "https://www.namasha.com/mlinda",
-    "ident": "mlinda",
+  "e80574788b78cf23": {
+    "url": "https://www.namasha.com/channel7277539672",
+    "ident": "channel7277539672",
     "kind": "channel",
-    "analyzed_at": "2026-11-27T12:48:26.625508Z",
+    "analyzed_at": "2026-11-27T18:03:35.964021Z",
     "videos": 60,
     "comments": 9869,
     "report_path": "data/analyzed/mlinda/report.md",
@@ -76,5 +76,8 @@
     "comments": 364,
     "report_path": "data/analyzed/channel7276335692/report.md",
     "json_path": "data/analyzed/channel7276335692/result.json"
+    "comments": 36,
+    "report_path": "data/analyzed/channel7277539672/report.md",
+    "json_path": "data/analyzed/channel7277539672/result.json"
   }
 }
