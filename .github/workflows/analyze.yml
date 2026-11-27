@@ -52,5 +52,13 @@ jobs:
           git config user.name "OSINT Bot"
           git config user.email "bot@users.noreply.github.com"
           git add data/
-          git diff --staged --quiet || git commit -m "analyze"
-          git push
+          git diff --staged --quiet || git commit -m "analyze: ${{ github.event.client_payload.url || github.event.inputs.url }}"
+          for i in 1 2 3; do
+            git pull --rebase origin main || true
+            if git push; then
+              echo "push succeeded on attempt $i"
+              break
+            fi
+            echo "push failed, retrying ($i/3)..."
+            sleep 5
+          done
