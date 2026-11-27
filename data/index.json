@@ -28,5 +28,15 @@
     "comments": 2183,
     "report_path": "data/analyzed/Mozhi.zh.in.ha/report.md",
     "json_path": "data/analyzed/Mozhi.zh.in.ha/result.json"
+  },
+  "68edc0f57bd49e9d": {
+    "url": "https://www.namasha.com/kiana",
+    "ident": "kiana",
+    "kind": "channel",
+    "analyzed_at": "2026-11-27T17:29:45.445493Z",
+    "videos": 4,
+    "comments": 51,
+    "report_path": "data/analyzed/kiana/report.md",
+    "json_path": "data/analyzed/kiana/result.json"
   }
 }
