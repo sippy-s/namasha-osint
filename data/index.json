@@ -8,5 +8,15 @@
     "comments": 2790,
     "report_path": "data/analyzed/channel7247521719/report.md",
     "json_path": "data/analyzed/channel7247521719/result.json"
+  },
+  "5ca8f588c316e272": {
+    "url": "https://www.namasha.com/channel7252602468",
+    "ident": "channel7252602468",
+    "kind": "channel",
+    "analyzed_at": "2026-11-28T08:27:47.723554Z",
+    "videos": 60,
+    "comments": 657,
+    "report_path": "data/analyzed/channel7252602468/report.md",
+    "json_path": "data/analyzed/channel7252602468/result.json"
   }
 }
